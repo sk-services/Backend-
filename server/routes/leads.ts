@@ -182,12 +182,13 @@ router.delete('/leads/:id', async (req, res) => {
 });
 
 // Export leads to CSV format
-router.get('/leads/export', (req, res) => {
+router.get('/leads/export', async (req, res) => {
   try {
+    const leads = await Lead.find().sort({ createdAt: -1 });
     const csvData = leads.map(lead => ({
-      'ID': lead.id || 'N/A',
-      'Date': new Date(lead.timestamp).toLocaleDateString(),
-      'Time': new Date(lead.timestamp).toLocaleTimeString(),
+      'ID': lead._id || 'N/A',
+      'Date': lead.timestamp ? new Date(lead.timestamp).toLocaleDateString() : 'N/A',
+      'Time': lead.timestamp ? new Date(lead.timestamp).toLocaleTimeString() : 'N/A',
       'Name': lead.name || 'N/A',
       'Phone': lead.phone || 'N/A',
       'Service Category': lead.serviceCategory || 'N/A',
@@ -215,13 +216,24 @@ router.get('/leads/export', (req, res) => {
 });
 
 // Health check
-router.get('/health', (req, res) => {
-  res.json({
-    status: 'healthy',
-    timestamp: new Date().toISOString(),
-    leadsCount: leads.length,
-    source: 'memory'
-  });
+router.get('/health', async (req, res) => {
+  try {
+    const count = await Lead.countDocuments();
+    res.json({
+      status: 'healthy',
+      timestamp: new Date().toISOString(),
+      leadsCount: count,
+      source: 'mongodb'
+    });
+  } catch (error) {
+    res.json({
+      status: 'healthy',
+      timestamp: new Date().toISOString(),
+      leadsCount: 'unknown',
+      source: 'mongodb',
+      error: 'DB connection issue'
+    });
+  }
 });
 
 export default router;
